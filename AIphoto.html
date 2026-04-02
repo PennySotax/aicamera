@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AI智能拍照助手 | 摄像头拍照 + AI修图</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a1f2e 0%, #0f1320 100%);
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Roboto', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* 主卡片容器 */
+        .app-container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(30, 35, 48, 0.7);
+            backdrop-filter: blur(2px);
+            border-radius: 48px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        /* 双栏布局: 左侧相机 / 右侧相册 */
+        .dual-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+            justify-content: center;
+        }
+
+        /* 摄像头面板 */
+        .camera-panel {
+            flex: 1.2;
+            min-width: 280px;
+            background: #00000030;
+            border-radius: 36px;
+            backdrop-filter: blur(8px);
+            padding: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        /* 照片编辑面板 */
+        .editor-panel {
+            flex: 1;
+            min-width: 280px;
+            background: #00000030;
+            border-radius: 36px;
+            backdrop-filter: blur(8px);
+            padding: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: -0.2px;
+            border-left: 4px solid #4f9eff;
+            padding-left: 14px;
+        }
+
+        .panel-title i {
+            font-style: normal;
+            font-size: 1.3rem;
+        }
+
+        /* 视频容器 */
+        .video-wrapper {
+            background: #000;
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            aspect-ratio: 4 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(1);
+            background: #0a0a0a;
+        }
+
+        /* 拍照按钮区域 */
+        .camera-actions {
+            display: flex;
+            justify-content: center;
+            margin-top: 24px;
+            gap: 20px;
+        }
+
+        .shutter-btn {
+            background: white;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 4px solid #ffffffcc;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: 0.2s;
+            background: radial-gradient(circle at 30% 30%, #f0f0f0, #dddddd);
+        }
+
+        .shutter-btn:active {
+            transform: scale(0.92);
+            background: radial-gradient(circle at 30% 30%, #cccccc, #aaaaaa);
+        }
+
+        /* 通用按钮样式 */
+        .btn {
+            background: rgba(20, 25, 40, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px 20px;
+            border-radius: 60px;
+            font-weight: 600;
+            color: white;
+            font-size: 0.9rem;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            box-shadow: 0 2px 8px rgba(59,130,246,0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            background: linear-gradient(135deg, #4f9eff, #3b82f6);
+            box-shadow: 0 8px 20px rgba(59,130,246,0.4);
+        }
+
+        .btn-outline {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.35);
+        }
+
+        .btn-outline:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateY(-1px);
+        }
+
+        .photo-canvas-area {
+            background: #0a0c14;
+            border-radius: 28px;
+            overflow: hidden;
+            margin: 16px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            aspect-ratio: 4 / 3;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        #displayCanvas {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            background: #0f111a;
+            display: block;
+        }
+
+        .action-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 12px;
+            justify-content: center;
+        }
+
+        .status-text {
+            font-size: 0.75rem;
+            color: #aaa;
+            text-align: center;
+            margin-top: 12px;
+            background: #00000040;
+            padding: 6px 12px;
+            border-radius: 40px;
+            width: fit-content;
+            align-self: center;
+        }
+
+        .badge-ai {
+            background: #4f46e5;
+            padding: 4px 10px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-left: 8px;
+        }
+
+        footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #6c727f;
+            border-top: 1px solid #ffffff10;
+            padding-top: 16px;
+        }
+
+        @media (max-width: 760px) {
+            .app-container {
+                padding: 16px;
+            }
+            .btn {
+                padding: 8px 14px;
+                font-size: 0.8rem;
+            }
+        }
+
+        .loading-tip {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293bdd;
+            backdrop-filter: blur(12px);
+            padding: 8px 18px;
+            border-radius: 60px;
+            color: white;
+            font-size: 0.85rem;
+            z-index: 100;
+            pointer-events: none;
+            transition: 0.2s;
+            font-weight: 500;
+            border: 1px solid #ffffff30;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="dual-panel">
+        <!-- 左侧摄像头区域 -->
+        <div class="camera-panel">
+            <div class="panel-title">
+                <i>📸</i> 实时取景器
+            </div>
+            <div class="video-wrapper">
+                <video id="video" autoplay playsinline muted></video>
+            </div>
+            <div class="camera-actions">
+                <div class="shutter-btn" id="captureBtn" title="拍照"></div>
+            </div>
+            <div class="status-text" id="cameraStatus">
+                🔍 等待摄像头授权...
+            </div>
+        </div>
+
+        <!-- 右侧修图区域 -->
+        <div class="editor-panel">
+            <div class="panel-title">
+                <i>✨</i> AI 智能修图舱 
+                <span class="badge-ai">AI 增强引擎</span>
+            </div>
+            <div class="photo-canvas-area">
+                <canvas id="displayCanvas" width="640" height="480" style="width:100%; height:auto; aspect-ratio:4/3; object-fit:contain;"></canvas>
+            </div>
+            <div class="action-group">
+                <button class="btn btn-primary" id="aiEnhanceBtn">🤖 AI 智能修图</button>
+                <button class="btn btn-outline" id="resetBtn">🔄 重置原图</button>
+                <button class="btn btn-outline" id="saveBtn">💾 保存照片</button>
+            </div>
+            <div class="status-text" id="editStatus">
+                ⚡ 拍照后可点击「AI智能修图」自动优化
+            </div>
+        </div>
+    </div>
+    <footer>
+        🚀 纯前端实现 | 调用摄像头拍照 + AI智能光影修复/饱和度增强 (自动色阶算法) | 无需安装，开箱即用
+        <br>📱 对比: HTML网页难度最低 — 无需审核/跨平台/一个月内轻松完成; 小程序需审核&环境限制; 原生APP双端开发周期长。
+    </footer>
+</div>
+<div id="loadingToast" class="loading-tip" style="opacity:0; visibility:hidden;">✨ AI 修图处理中...</div>
+
+<script>
+    // ---------- DOM 元素绑定 ----------
+    const video = document.getElementById('video');
+    const captureBtn = document.getElementById('captureBtn');
+    const displayCanvas = document.getElementById('displayCanvas');
+    const aiEnhanceBtn = document.getElementById('aiEnhanceBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const cameraStatus = document.getElementById('cameraStatus');
+    const editStatus = document.getElementById('editStatus');
+    const toast = document.getElementById('loadingToast');
+
+    // 全局状态
+    let originalImageData = null;      // 存储原始拍照的 ImageData (未修图)
+    let currentDisplayImageData = null; // 当前canvas显示的ImageData (用于保存)
+    let stream = null;                  // 媒体流句柄
+
+    // 工具函数: 显示toast提示
+    function showToast(msg, duration = 1500) {
+        if(!toast) return;
+        toast.innerText = msg;
+        toast.style.visibility = 'visible';
+        toast.style.opacity = '1';
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.visibility = 'hidden';
+        }, duration);
+    }
+
+    // 1. 启动摄像头
+    async function initCamera() {
+        try {
+            // 兼容移动端PC端，获取高清流
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    facingMode: 'user'   // 前置后置可切换，默认前置环境更友好, 用户可自行切换浏览器设置
+                },
+                audio: false
+            });
+            video.srcObject = stream;
+            await video.play();
+            cameraStatus.innerHTML = "✅ 摄像头已就绪，点击圆形按钮拍照";
+            cameraStatus.style.color = "#a0f0a0";
+        } catch (err) {
+            console.error("摄像头错误: ", err);
+            cameraStatus.innerHTML = "❌ 无法获取摄像头权限，请检查是否允许或连接摄像头设备";
+            cameraStatus.style.color = "#ff9f8f";
+            alert("摄像头调用失败，请确保在https环境或localhost下，并允许摄像头权限。\n" + err.message);
+        }
+    }
+
+    // 辅助: 从video捕获帧 -> 返回ImageData (原始尺寸)
+    function captureImageFromVideo() {
+        if (!video.videoWidth || !video.videoHeight) {
+            showToast("摄像头未准备好，稍后再试");
+            return null;
+        }
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        // 创建临时canvas获取精确帧
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = width;
+        tempCanvas.height = height;
+        const ctx = tempCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, width, height);
+        return ctx.getImageData(0, 0, width, height);
+    }
+
+    // 将ImageData绘制到展示canvas (自动缩放适应canvas宽高比不变，但保持原始图像宽高)
+    function drawImageDataToDisplay(imageData) {
+        if (!imageData) return false;
+        // 设置displayCanvas尺寸匹配原始图像尺寸，确保显示不变形
+        displayCanvas.width = imageData.width;
+        displayCanvas.height = imageData.height;
+        const ctx = displayCanvas.getContext('2d');
+        ctx.putImageData(imageData, 0, 0);
+        // 同时存储当前显示的imageData用于保存
+        currentDisplayImageData = imageData;
+        return true;
+    }
+
+    // 拍照逻辑
+    function takePhoto() {
+        if (!video.videoWidth || !video.videoHeight) {
+            showToast("摄像头未启动，请稍后或刷新重试");
+            return;
+        }
+        const capturedData = captureImageFromVideo();
+        if (!capturedData) return;
+        
+        // 深拷贝一份原始图像数据 (避免引用修改)
+        originalImageData = new ImageData(
+            new Uint8ClampedArray(capturedData.data),
+            capturedData.width,
+            capturedData.height
+        );
+        // 显示原始照片
+        drawImageDataToDisplay(originalImageData);
+        editStatus.innerHTML = "📸 拍照成功！点击「AI智能修图」体验一键美化";
+        showToast("照片已拍摄，点击AI修图获得增强效果", 1200);
+    }
+
+    // ---------- 🧠 AI 修图核心算法 ----------
+    // 智能自动色阶 (每个通道独立拉伸，忽略极端暗部/亮部 0.5% 阈值) + 饱和度增强（HSV空间适度提升）
+    // 让照片更通透，色彩更生动，效果类似专业修图“自动对比度+色彩校正”
+    
+    /**
+     * 智能增强主函数: 自动色阶 + 饱和度微调
+     * @param {ImageData} srcImageData 原始图像数据
+     * @returns {ImageData} 增强后的图像数据
+     */
+    function aiImageEnhance(srcImageData) {
+        const width = srcImageData.width;
+        const height = srcImageData.height;
+        const srcData = srcImageData.data;
+        // 创建新数组
+        const dstData = new Uint8ClampedArray(srcData.length);
+        // 复制原数据 (后续逐像素处理)
+        for (let i = 0; i < srcData.length; i++) {
+            dstData[i] = srcData[i];
+        }
+        
+        // 1. 自动色阶 (Auto Levels) - 分别处理R,G,B通道
+        // 统计每个通道直方图，忽略0.5%暗部和0.5%亮部像素
+        const histR = new Array(256).fill(0);
+        const histG = new Array(256).fill(0);
+        const histB = new Array(256).fill(0);
+        const totalPixels = width * height;
+        
+        for (let i = 0; i < totalPixels; i++) {
+            const r = srcData[i * 4];
+            const g = srcData[i * 4 + 1];
+            const b = srcData[i * 4 + 2];
+            histR[r]++;
+            histG[g]++;
+            histB[b]++;
+        }
+        
+        // 计算累计像素, 找出下限阈值 (忽略0.5%) 和上限阈值 (忽略0.5%)
+        const clipPercent = 0.005; // 0.5% 去除极端噪点
+        const clipCount = Math.floor(totalPixels * clipPercent);
+        
+        function getLimits(hist) {
+            let sum = 0;
+            let minVal = 0;
+            let maxVal = 255;
+            // 下限
+            for (let i = 0; i < 256; i++) {
+                sum += hist[i];
+                if (sum > clipCount) {
+                    minVal = i;
+                    break;
+                }
+            }
+            sum = 0;
+            for (let i = 255; i >= 0; i--) {
+                sum += hist[i];
+                if (sum > clipCount) {
+                    maxVal = i;
+                    break;
+                }
+            }
+            return { minVal, maxVal };
+        }
+        
+        const limitsR = getLimits(histR);
+        const limitsG = getLimits(histG);
+        const limitsB = getLimits(histB);
+        
+        // 建立映射表 (查表加速)
+        const mapR = new Array(256);
+        const mapG = new Array(256);
+        const mapB = new Array(256);
+        
+        for (let i = 0; i < 256; i++) {
+            // R通道线性拉伸
+            if (i <= limitsR.minVal) mapR[i] = 0;
+            else if (i >= limitsR.maxVal) mapR[i] = 255;
+            else mapR[i] = Math.floor(255 * (i - limitsR.minVal) / (limitsR.maxVal - limitsR.minVal));
+            
+            if (i <= limitsG.minVal) mapG[i] = 0;
+            else if (i >= limitsG.maxVal) mapG[i] = 255;
+            else mapG[i] = Math.floor(255 * (i - limitsG.minVal) / (limitsG.maxVal - limitsG.minVal));
+            
+            if (i <= limitsB.minVal) mapB[i] = 0;
+            else if (i >= limitsB.maxVal) mapB[i] = 255;
+            else mapB[i] = Math.floor(255 * (i - limitsB.minVal) / (limitsB.maxVal - limitsB.minVal));
+        }
+        
+        // 应用色阶映射 + 饱和度增强 (让色彩更鲜活，但保持自然)
+        // 饱和度增强系数 1.2 (适度增加)
+        const satBoost = 1.2;
+        for (let i = 0; i < totalPixels; i++) {
+            const idx = i * 4;
+            let r = srcData[idx];
+            let g = srcData[idx + 1];
+            let b = srcData[idx + 2];
+            // 自动色阶
+            r = mapR[r];
+            g = mapG[g];
+            b = mapB[b];
+            
+            // 饱和度调整: 转为HSV风格，提升S分量，再转回RGB (简易高效)
+            // 计算亮度最大值最小值
+            let maxC = Math.max(r, g, b);
+            let minC = Math.min(r, g, b);
+            let delta = maxC - minC;
+            if (delta !== 0) {
+                // 当前饱和度因子 (0~1范围近似)
+                let sat = delta / maxC;
+                let newSat = Math.min(1.0, sat * satBoost);
+                if (newSat > sat && maxC > 0) {
+                    // 提升饱和度: 每个通道按照新饱和度重构
+                    // 公式: 新像素 = (1 - newSat/new_sat_old?) 实际上使用线性插值方式: 
+                    // 更稳定的方法：保持亮度，调整色度分量
+                    // 简化版: 根据目标饱和度缩放偏移量
+                    let offsetR = (maxC - r) / delta;
+                    let offsetG = (maxC - g) / delta;
+                    let offsetB = (maxC - b) / delta;
+                    let newDelta = maxC * newSat;
+                    r = Math.min(255, Math.max(0, maxC - newDelta * offsetR));
+                    g = Math.min(255, Math.max(0, maxC - newDelta * offsetG));
+                    b = Math.min(255, Math.max(0, maxC - newDelta * offsetB));
+                }
+            }
+            
+            dstData[idx] = Math.min(255, Math.max(0, r));
+            dstData[idx + 1] = Math.min(255, Math.max(0, g));
+            dstData[idx + 2] = Math.min(255, Math.max(0, b));
+            // Alpha 保持不变
+            dstData[idx + 3] = srcData[idx + 3];
+        }
+        
+        // 轻微锐化 (可选简单卷积加强细节，但不增加复杂噪声，用拉普拉斯锐化轻量)
+        // 为了效果更“AI”，增加一个轻微的USM锐化效果 (快速)
+        const sharpenData = new Uint8ClampedArray(dstData.length);
+        for (let i = 0; i < dstData.length; i++) sharpenData[i] = dstData[i];
+        const kernel = [0, -0.2, 0, -0.2, 1.8, -0.2, 0, -0.2, 0]; // 简易锐化核
+        const offset = 1;
+        for (let y = 1; y < height - 1; y++) {
+            for (let x = 1; x < width - 1; x++) {
+                const idx = (y * width + x) * 4;
+                let rAcc = 0, gAcc = 0, bAcc = 0;
+                let kIndex = 0;
+                for (let ky = -1; ky <= 1; ky++) {
+                    for (let kx = -1; kx <= 1; kx++) {
+                        const pxIdx = ((y + ky) * width + (x + kx)) * 4;
+                        const weight = kernel[kIndex];
+                        rAcc += dstData[pxIdx] * weight;
+                        gAcc += dstData[pxIdx + 1] * weight;
+                        bAcc += dstData[pxIdx + 2] * weight;
+                        kIndex++;
+                    }
+                }
+                sharpenData[idx] = Math.min(255, Math.max(0, rAcc));
+                sharpenData[idx + 1] = Math.min(255, Math.max(0, gAcc));
+                sharpenData[idx + 2] = Math.min(255, Math.max(0, bAcc));
+                sharpenData[idx + 3] = dstData[idx + 3];
+            }
+        }
+        
+        // 边界保留原值 (简单处理)
+        for (let i = 0; i < width; i++) {
+            for (let j of [0, height-1]) {
+                const idx = (j * width + i) * 4;
+                sharpenData[idx] = dstData[idx];
+                sharpenData[idx+1] = dstData[idx+1];
+                sharpenData[idx+2] = dstData[idx+2];
+            }
+        }
+        for (let i = 0; i < height; i++) {
+            for (let j of [0, width-1]) {
+                const idx = (i * width + j) * 4;
+                sharpenData[idx] = dstData[idx];
+                sharpenData[idx+1] = dstData[idx+1];
+                sharpenData[idx+2] = dstData[idx+2];
+            }
+        }
+        
+        return new ImageData(sharpenData, width, height);
+    }
+    
+    // AI修图入口: 基于原始图像 (originalImageData) 增强并展示
+    function applyAIRetouch() {
+        if (!originalImageData) {
+            showToast("请先拍照，再使用AI修图功能");
+            editStatus.innerHTML = "⚠️ 未检测到照片，请先点击圆形按钮拍照";
+            return;
+        }
+        // 显示加载toast
+        showToast("🧠 AI 智能增强中 (自动色阶+饱和度优化+锐化) ...", 800);
+        editStatus.innerHTML = "✨ AI 修图处理中，请稍等...";
+        
+        // 使用setTimeout避免UI线程卡死体验差，但实际算法很快 (<100ms 对于1080p以下)
+        setTimeout(() => {
+            try {
+                // 基于原始图片进行修图，保证不会累积失真
+                const enhancedImageData = aiImageEnhance(originalImageData);
+                drawImageDataToDisplay(enhancedImageData);
+                editStatus.innerHTML = "✅ AI修图完成！色彩智能优化、对比度增强，已应用智能美颜效果";
+                showToast("AI 修图完成，照片更通透鲜活", 1500);
+            } catch (err) {
+                console.error(err);
+                editStatus.innerHTML = "❌ AI修图失败，请重试";
+                showToast("修图出错，可刷新后重试", 1500);
+            }
+        }, 30);
+    }
+    
+    // 重置为原始照片
+    function resetToOriginal() {
+        if (!originalImageData) {
+            showToast("没有原始照片，请先拍照");
+            return;
+        }
+        drawImageDataToDisplay(originalImageData);
+        editStatus.innerHTML = "🔄 已恢复原始照片，可再次尝试AI修图";
+        showToast("已恢复原图", 1000);
+    }
+    
+    // 保存当前展示的图片
+    function saveCurrentPhoto() {
+        if (!currentDisplayImageData && !displayCanvas) {
+            showToast("没有照片可保存");
+            return;
+        }
+        // 直接从displayCanvas导出
+        try {
+            const canvas = displayCanvas;
+            const link = document.createElement('a');
+            link.download = `ai_photo_${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast("照片已保存", 1200);
+            editStatus.innerHTML = "💾 照片保存成功！继续拍照体验AI修图";
+        } catch(e) {
+            showToast("保存失败", 1000);
+        }
+    }
+    
+    // ----- 事件绑定 -----
+    captureBtn.addEventListener('click', takePhoto);
+    aiEnhanceBtn.addEventListener('click', applyAIRetouch);
+    resetBtn.addEventListener('click', resetToOriginal);
+    saveBtn.addEventListener('click', saveCurrentPhoto);
+    
+    // 页面关闭时关闭摄像头流，释放资源
+    window.addEventListener('beforeunload', () => {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+        }
+    });
+    
+    // 初始化摄像头 & 默认显示引导图或空白canvas
+    initCamera().catch(e => {
+        cameraStatus.innerHTML = "⚠️ 无法连接摄像头，请检查权限或使用https环境";
+        console.warn(e);
+    });
+    
+    // 预置空白占位提示
+    (function initEmptyCanvas() {
+        const ctx = displayCanvas.getContext('2d');
+        displayCanvas.width = 640;
+        displayCanvas.height = 480;
+        ctx.fillStyle = "#141824";
+        ctx.fillRect(0, 0, 640, 480);
+        ctx.fillStyle = "#ffffff80";
+        ctx.font = "16px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText("✨ 拍照后即可AI修图", 320, 240);
+        ctx.fillStyle = "#aaa";
+        ctx.font = "12px system-ui";
+        ctx.fillText("点击圆形按钮拍照", 320, 300);
+    })();
+    
+    // 补充说明: 难度对比已在footer展示
+    console.log("程序已启动 | 摄像头 + AI修图 (自动色阶/饱和度/锐化) 大学生友好，纯前端实现");
+</script>
+</body>
+</html>
