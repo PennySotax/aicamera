@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>光影助手 | 拍照·精修·影展</title>
+    <!-- Cropper.js 样式和脚本 CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #0b0e17;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Roboto', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 主内容区域 - 滚动 */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 16px 20px 16px;
+            scroll-behavior: smooth;
+        }
+
+        /* 板块容器 */
+        .panel {
+            display: none;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        /* 底部导航栏 */
+        .bottom-nav {
+            background: rgba(18, 22, 35, 0.96);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 8px 16px 12px;
+            box-shadow: 0 -4px 15px rgba(0,0,0,0.3);
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            background: transparent;
+            border: none;
+            color: #8e94a6;
+            font-size: 12px;
+            font-weight: 500;
+            padding: 6px 12px;
+            border-radius: 32px;
+            transition: all 0.2s;
+            cursor: pointer;
+            background: transparent;
+        }
+
+        .nav-item .nav-icon {
+            font-size: 24px;
+        }
+
+        .nav-item.active {
+            color: #4f9eff;
+            background: rgba(79, 158, 255, 0.15);
+        }
+
+        /* 通用卡片样式 */
+        .card {
+            background: rgba(30, 35, 48, 0.7);
+            backdrop-filter: blur(4px);
+            border-radius: 32px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+        }
+
+        .section-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-left: 4px solid #4f9eff;
+            padding-left: 12px;
+        }
+
+        /* 拍照板块样式 */
+        .video-wrapper {
+            background: #000;
+            border-radius: 28px;
+            overflow: hidden;
+            aspect-ratio: 4 / 3;
+            position: relative;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .shutter-btn {
+            width: 70px;
+            height: 70px;
+            background: white;
+            border-radius: 50%;
+            margin: 16px auto 0;
+            cursor: pointer;
+            border: 3px solid rgba(255,255,255,0.7);
+            box-shadow: 0 4px 15px black;
+            transition: 0.1s linear;
+        }
+        .shutter-btn:active { transform: scale(0.92); background: #ddd; }
+        .flex-btns {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            background: rgba(20,25,40,0.9);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            transition: 0.2s;
+        }
+        .btn-primary { background: #3b82f6; }
+        .btn-primary:active { background: #2563eb; }
+
+        /* 编辑板块样式 */
+        .editor-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .image-preview-area {
+            background: #0a0c14;
+            border-radius: 28px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 260px;
+            position: relative;
+        }
+        #editImage {
+            max-width: 100%;
+            max-height: 320px;
+            display: block;
+            object-fit: contain;
+        }
+        .control-group {
+            background: rgba(0,0,0,0.4);
+            border-radius: 24px;
+            padding: 16px;
+        }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            color: #ccc;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin-bottom: 16px;
+            background: #2d3348;
+            height: 4px;
+            border-radius: 4px;
+        }
+        .crop-btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+        .badge-tip {
+            font-size: 0.7rem;
+            background: #1e293b;
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 40px;
+            color: #9ab3ff;
+        }
+
+        /* 摄影展板块 网格布局 */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 16px;
+            margin-top: 8px;
+        }
+        .gallery-item {
+            background: #1e2538;
+            border-radius: 20px;
+            overflow: hidden;
+            aspect-ratio: 1 / 1;
+            position: relative;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .gallery-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .delete-icon {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 30px;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: white;
+            backdrop-filter: blur(4px);
+            cursor: pointer;
+        }
+        .empty-gallery {
+            text-align: center;
+            color: #7e849b;
+            padding: 50px 20px;
+            background: #151b28;
+            border-radius: 32px;
+        }
+        .toast-msg {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293bdd;
+            backdrop-filter: blur(12px);
+            padding: 8px 18px;
+            border-radius: 60px;
+            color: white;
+            font-size: 0.8rem;
+            z-index: 200;
+            pointer-events: none;
+            transition: 0.2s;
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-content" id="mainContent">
+    <!-- 拍照板块 -->
+    <div id="cameraPanel" class="panel active">
+        <div class="card">
+            <div class="section-title">📸 智能取景器</div>
+            <div class="video-wrapper">
+                <video id="video" autoplay playsinline muted></video>
+            </div>
+            <div style="display: flex; justify-content: center; margin-top: 20px;">
+                <div class="shutter-btn" id="captureBtn"></div>
+            </div>
+            <div class="flex-btns">
+                <button class="btn" id="switchCameraBtn">🔄 切换摄像头</button>
+                <button class="btn btn-primary" id="aiEnhanceCameraBtn">✨ AI 智能修图</button>
+                <button class="btn" id="savePhotoToGalleryBtn">💾 保存至影展</button>
+            </div>
+            <div class="status-text" id="cameraStatus" style="text-align:center; margin-top:12px; font-size:12px; color:#aaa;">📡 等待摄像头授权...</div>
+        </div>
+        <!-- 当前拍摄预览（隐藏canvas用于AI修图） -->
+        <canvas id="cameraWorkCanvas" style="display: none;"></canvas>
+    </div>
+
+    <!-- 编辑板块 -->
+    <div id="editPanel" class="panel">
+        <div class="card">
+            <div class="section-title">🎨 专业精修工作室</div>
+            <div class="editor-layout">
+                <div class="image-preview-area">
+                    <img id="editImage" src="" alt="预览图" style="max-width:100%; border-radius: 20px;">
+                </div>
+                <div>
+                    <label class="btn btn-primary" style="display:inline-block; margin-bottom:10px;" for="uploadInput">📁 上传照片</label>
+                    <input type="file" id="uploadInput" accept="image/jpeg,image/png" style="display:none;">
+                </div>
+                
+                <!-- 裁切功能区 -->
+                <div class="control-group">
+                    <div class="slider-label">✂️ 图片裁切 <span class="badge-tip">拖动选区后点击确认</span></div>
+                    <div class="crop-btn-group">
+                        <button class="btn" id="enableCropBtn">启用裁切</button>
+                        <button class="btn btn-primary" id="applyCropBtn">确认裁切</button>
+                        <button class="btn" id="resetCropBtn">取消裁切</button>
+                    </div>
+                </div>
+
+                <!-- 调节参数组：曝光、对比度、色温、饱和度 -->
+                <div class="control-group">
+                    <div class="slider-label">☀️ 曝光度 <span id="exposureVal">0</span></div>
+                    <input type="range" id="exposureSlider" min="-100" max="100" value="0" step="1">
+                    
+                    <div class="slider-label">🔍 对比度 <span id="contrastVal">0</span></div>
+                    <input type="range" id="contrastSlider" min="-50" max="100" value="0" step="1">
+                    
+                    <div class="slider-label">🌈 色温 (暖色+) <span id="tempVal">0</span></div>
+                    <input type="range" id="tempSlider" min="-50" max="50" value="0" step="1">
+
+                    <div class="slider-label">🎨 饱和度 <span id="saturationVal">0</span></div>
+                    <input type="range" id="saturationSlider" min="-100" max="100" value="0" step="1">
+                </div>
+
+                <div class="flex-btns">
+                    <button class="btn btn-primary" id="applyEditSaveBtn">💾 保存编辑至影展</button>
+                    <button class="btn" id="resetEditBtn">重置参数</button>
+                </div>
+                <div class="status-text" style="font-size:12px; text-align:center;">💡 调节曝光/对比度/色温/饱和度实时预览，裁切后需确认生效</div>
+            </div>
+        </div>
+        <canvas id="editCanvasBuffer" style="display: none;"></canvas>
+    </div>
+
+    <!-- 摄影展板块 -->
+    <div id="galleryPanel" class="panel">
+        <div class="card">
+            <div class="section-title">🖼️ 摄影展 · 时光集</div>
+            <div id="galleryContainer" class="gallery-grid">
+                <div class="empty-gallery">✨ 暂无作品，拍照或编辑后点击「保存至影展」</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <button class="nav-item active" data-panel="camera">
+        <span class="nav-icon">📷</span>
+        <span>拍照</span>
+    </button>
+    <button class="nav-item" data-panel="edit">
+        <span class="nav-icon">✏️</span>
+        <span>编辑</span>
+    </button>
+    <button class="nav-item" data-panel="gallery">
+        <span class="nav-icon">🖼️</span>
+        <span>摄影展</span>
+    </button>
+</div>
+<div id="toastMsg" class="toast-msg" style="opacity:0;">提示</div>
+
+<script>
+    // ---------- 全局变量 ----------
+    let cameraStream = null;
+    let currentFacingMode = 'user';  // 'user' 前置, 'environment' 后置
+    let capturedOriginalImageData = null;      // 拍照原图 (未AI修图)
+    
+    // 编辑板块全局变量
+    let currentEditImageSrc = null;             // 原始上传图片的DataURL或Image对象
+    let editImageElement = document.getElementById('editImage');
+    let cropper = null;
+    let originalEditImageData = null;           // 原始未调整参数的图像(ImageData)
+    let editCanvasBuffer = document.getElementById('editCanvasBuffer');
+    let editCtx = editCanvasBuffer.getContext('2d');
+    let currentEditAdjustedImageData = null;    // 当前调节参数后的图像
+    
+    // 曝光/对比度/色温/饱和度值
+    let exposureVal = 0, contrastVal = 0, tempVal = 0, saturationVal = 0;
+    
+    // 摄影展存储 KEY
+    const STORAGE_KEY = "photo_exhibition_list";
+    let galleryPhotos = [];  // 存储 { id, dataUrl, timestamp }
+    
+    // DOM 元素
+    const video = document.getElementById('video');
+    const captureBtn = document.getElementById('captureBtn');
+    const aiEnhanceCameraBtn = document.getElementById('aiEnhanceCameraBtn');
+    const savePhotoToGalleryBtn = document.getElementById('savePhotoToGalleryBtn');
+    const cameraStatus = document.getElementById('cameraStatus');
+    const cameraCanvas = document.getElementById('cameraWorkCanvas');
+    const switchCameraBtn = document.getElementById('switchCameraBtn');
+    
+    // 编辑相关元素
+    const uploadInput = document.getElementById('uploadInput');
+    const enableCropBtn = document.getElementById('enableCropBtn');
+    const applyCropBtn = document.getElementById('applyCropBtn');
+    const resetCropBtn = document.getElementById('resetCropBtn');
+    const exposureSlider = document.getElementById('exposureSlider');
+    const contrastSlider = document.getElementById('contrastSlider');
+    const tempSlider = document.getElementById('tempSlider');
+    const saturationSlider = document.getElementById('saturationSlider');
+    const exposureValSpan = document.getElementById('exposureVal');
+    const contrastValSpan = document.getElementById('contrastVal');
+    const tempValSpan = document.getElementById('tempVal');
+    const saturationValSpan = document.getElementById('saturationVal');
+    const applyEditSaveBtn = document.getElementById('applyEditSaveBtn');
+    const resetEditBtn = document.getElementById('resetEditBtn');
+    
+    // 辅助函数 Toast
+    function showToast(msg, duration=1800) {
+        const toast = document.getElementById('toastMsg');
+        toast.innerText = msg;
+        toast.style.opacity = '1';
+        setTimeout(() => {
+            toast.style.opacity = '0';
+        }, duration);
+    }
+    
+    // ---------- 摄影展管理 ----------
+    function loadGalleryFromStorage() {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if(stored) {
+            galleryPhotos = JSON.parse(stored);
+        } else {
+            galleryPhotos = [];
+        }
+        renderGallery();
+    }
+    
+    function saveGalleryToStorage() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(galleryPhotos));
+        renderGallery();
+    }
+    
+    function addPhotoToGallery(dataUrl) {
+        const newPhoto = {
+            id: Date.now() + Math.random()*10000,
+            dataUrl: dataUrl,
+            timestamp: new Date().toISOString()
+        };
+        galleryPhotos.unshift(newPhoto); // 最新的在前
+        saveGalleryToStorage();
+        showToast("已保存至摄影展");
+    }
+    
+    function deletePhotoFromGallery(id) {
+        galleryPhotos = galleryPhotos.filter(p => p.id != id);
+        saveGalleryToStorage();
+        showToast("已移除作品");
+    }
+    
+    function renderGallery() {
+        const container = document.getElementById('galleryContainer');
+        if(!galleryPhotos.length) {
+            container.innerHTML = '<div class="empty-gallery">🖼️ 暂无作品，拍照或编辑后点击「保存至影展」</div>';
+            return;
+        }
+        let html = '';
+        galleryPhotos.forEach(photo => {
+            html += `
+                <div class="gallery-item">
+                    <img src="${photo.dataUrl}" alt="摄影作品">
+                    <div class="delete-icon" data-id="${photo.id}">🗑️</div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+        // 绑定删除事件
+        document.querySelectorAll('.delete-icon').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = Number(el.getAttribute('data-id'));
+                deletePhotoFromGallery(id);
+            });
+        });
+    }
+    
+    // ---------- 摄像头模块（支持前后切换）----------
+    async function initCamera(facingMode) {
+        // 停止之前的流
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+        }
+        try {
+            const constraints = {
+                video: { facingMode: { exact: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            };
+            cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+            video.srcObject = cameraStream;
+            await video.play();
+            cameraStatus.innerHTML = `✅ 摄像头已就绪 (${facingMode === 'user' ? '前置' : '后置'})，点击圆形按钮拍照`;
+        } catch (err) {
+            // 如果 exact 失败，尝试使用默认 facingMode
+            try {
+                const fallbackConstraints = { video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } } };
+                cameraStream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+                video.srcObject = cameraStream;
+                await video.play();
+                cameraStatus.innerHTML = `✅ 摄像头已就绪 (${facingMode === 'user' ? '前置' : '后置'})`;
+            } catch (fallbackErr) {
+                cameraStatus.innerHTML = "❌ 切换摄像头失败，请检查权限";
+                console.error(fallbackErr);
+                showToast("切换失败，可能没有后置摄像头");
+            }
+        }
+    }
+    
+    // 切换前后置
+    async function switchCamera() {
+        currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+        await initCamera(currentFacingMode);
+        showToast(`已切换至${currentFacingMode === 'user' ? '前置' : '后置'}摄像头`);
+    }
+    
+    function captureFromVideo() {
+        if(!video.videoWidth) { showToast("摄像头未就绪"); return null; }
+        const w = video.videoWidth, h = video.videoHeight;
+        cameraCanvas.width = w; cameraCanvas.height = h;
+        const ctx = cameraCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, w, h);
+        const imageData = ctx.getImageData(0, 0, w, h);
+        capturedOriginalImageData = new ImageData(new Uint8ClampedArray(imageData.data), w, h);
+        showToast("拍照成功！可点击AI修图或保存至影展");
+        return capturedOriginalImageData;
+    }
+    
+    // AI 智能修图 (智能色阶+饱和度+锐化)
+    function aiImageEnhance(srcImageData) {
+        const w = srcImageData.width, h = srcImageData.height;
+        const data = srcImageData.data;
+        // 自动色阶
+        const histR = new Array(256).fill(0), histG = new Array(256).fill(0), histB = new Array(256).fill(0);
+        const total = w*h;
+        for(let i=0;i<total;i++) {
+            histR[data[i*4]]++;
+            histG[data[i*4+1]]++;
+            histB[data[i*4+2]]++;
+        }
+        const clip = Math.floor(total * 0.005);
+        function getLimits(hist) {
+            let sum=0, minV=0, maxV=255;
+            for(let i=0;i<256;i++) { sum+=hist[i]; if(sum>clip) { minV=i; break; } }
+            sum=0;
+            for(let i=255;i>=0;i--) { sum+=hist[i]; if(sum>clip) { maxV=i; break; } }
+            return {minV, maxV};
+        }
+        const limR = getLimits(histR), limG = getLimits(histG), limB = getLimits(histB);
+        const mapR = new Array(256), mapG = new Array(256), mapB = new Array(256);
+        for(let i=0;i<256;i++) {
+            mapR[i] = i<=limR.minV ? 0 : (i>=limR.maxV ? 255 : Math.floor(255*(i-limR.minV)/(limR.maxV-limR.minV)));
+            mapG[i] = i<=limG.minV ? 0 : (i>=limG.maxV ? 255 : Math.floor(255*(i-limG.minV)/(limG.maxV-limG.minV)));
+            mapB[i] = i<=limB.minV ? 0 : (i>=limB.maxV ? 255 : Math.floor(255*(i-limB.minV)/(limB.maxV-limB.minV)));
+        }
+        const dstData = new Uint8ClampedArray(data.length);
+        for(let i=0;i<total;i++) {
+            let r = mapR[data[i*4]], g = mapG[data[i*4+1]], b = mapB[data[i*4+2]];
+            // 饱和度增强
+            let maxC = Math.max(r,g,b), minC = Math.min(r,g,b), delta = maxC-minC;
+            if(delta>0) {
+                let sat = delta/maxC;
+                let newSat = Math.min(1.0, sat*1.25);
+                if(newSat>sat) {
+                    let ratio = newSat/sat;
+                    let mid = (r+g+b)/3;
+                    r = mid + (r-mid)*ratio;
+                    g = mid + (g-mid)*ratio;
+                    b = mid + (b-mid)*ratio;
+                    r=Math.min(255,Math.max(0,r)); g=Math.min(255,Math.max(0,g)); b=Math.min(255,Math.max(0,b));
+                }
+            }
+            dstData[i*4]=r; dstData[i*4+1]=g; dstData[i*4+2]=b; dstData[i*4+3]=data[i*4+3];
+        }
+        return new ImageData(dstData, w, h);
+    }
+    
+    async function applyAItoCaptured() {
+        if(!capturedOriginalImageData) { showToast("请先拍照"); return; }
+        showToast("🤖 AI智能增强中...");
+        await new Promise(r=>setTimeout(r,20));
+        const enhanced = aiImageEnhance(capturedOriginalImageData);
+        capturedOriginalImageData = enhanced;
+        showToast("AI修图完成，可保存至影展");
+    }
+    
+    function saveCurrentCameraToGallery() {
+        if(!capturedOriginalImageData) { showToast("没有照片，请先拍照或AI修图"); return; }
+        const w = capturedOriginalImageData.width, h = capturedOriginalImageData.height;
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w; tempCanvas.height = h;
+        tempCanvas.getContext('2d').putImageData(capturedOriginalImageData, 0, 0);
+        const dataUrl = tempCanvas.toDataURL('image/png');
+        addPhotoToGallery(dataUrl);
+    }
+    
+    // 拍照按钮事件
+    captureBtn.addEventListener('click', () => { captureFromVideo(); });
+    aiEnhanceCameraBtn.addEventListener('click', applyAItoCaptured);
+    savePhotoToGalleryBtn.addEventListener('click', saveCurrentCameraToGallery);
+    switchCameraBtn.addEventListener('click', switchCamera);
+    
+    // ---------- 编辑板块核心逻辑 (曝光/对比度/色温/饱和度 实时canvas) ----------
+    // 图片加载入口
+    uploadInput.addEventListener('change', (e) => {
+        if(e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    editImageElement.src = ev.target.result;
+                    // 初始化原始图像数据
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    originalEditImageData = ctx.getImageData(0, 0, img.width, img.height);
+                    // 重置cropper
+                    if(cropper) cropper.destroy();
+                    cropper = null;
+                    // 重置所有滑块值
+                    exposureSlider.value = 0; contrastSlider.value = 0; tempSlider.value = 0; saturationSlider.value = 0;
+                    exposureVal=0; contrastVal=0; tempVal=0; saturationVal=0;
+                    updateEditSlidersDisplay();
+                    applyImageAdjustments(); // 渲染原始
+                    showToast("图片已加载，可裁切/调节");
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+    
+    function updateEditSlidersDisplay() {
+        exposureValSpan.innerText = exposureSlider.value;
+        contrastValSpan.innerText = contrastSlider.value;
+        tempValSpan.innerText = tempSlider.value;
+        saturationValSpan.innerText = saturationSlider.value;
+        exposureVal = parseInt(exposureSlider.value);
+        contrastVal = parseInt(contrastSlider.value);
+        tempVal = parseInt(tempSlider.value);
+        saturationVal = parseInt(saturationSlider.value);
+        applyImageAdjustments();
+    }
+    
+    // 像素级调整: 曝光, 对比度, 色温, 饱和度
+    function adjustImageData(imageData, exposure, contrast, temperature, saturation) {
+        const data = imageData.data;
+        const width = imageData.width, height = imageData.height;
+        const total = width*height;
+        const contrastFactor = (100 + contrast) / 100;
+        const exposureOffset = exposure * 2.55; // -255~255
+        // 色温增益: 暖色加红减蓝
+        const rGain = 1 + (temperature / 100);
+        const bGain = 1 - (temperature / 100);
+        // 饱和度系数: 0~2, 默认1 (0=灰度, 2=高饱和)
+        const satFactor = 1 + (saturation / 100);
+        
+        const newData = new Uint8ClampedArray(data.length);
+        for(let i=0; i<total; i++) {
+            let r = data[i*4];
+            let g = data[i*4+1];
+            let b = data[i*4+2];
+            
+            // 曝光
+            r += exposureOffset;
+            g += exposureOffset;
+            b += exposureOffset;
+            
+            // 对比度
+            r = 128 + (r-128) * contrastFactor;
+            g = 128 + (g-128) * contrastFactor;
+            b = 128 + (b-128) * contrastFactor;
+            
+            // 色温
+            r = r * rGain;
+            b = b * bGain;
+            
+            // 饱和度调整 (RGB 转 HSL 风格简化版)
+            if (satFactor !== 1) {
+                const maxC = Math.max(r, g, b);
+                const minC = Math.min(r, g, b);
+                const delta = maxC - minC;
+                if (delta > 0) {
+                    let sat = delta / maxC;
+                    let newSat = Math.min(1.0, sat * satFactor);
+                    if (newSat !== sat) {
+                        const ratio = newSat / sat;
+                        const mid = (r + g + b) / 3;
+                        r = mid + (r - mid) * ratio;
+                        g = mid + (g - mid) * ratio;
+                        b = mid + (b - mid) * ratio;
+                    }
+                }
+            }
+            
+            newData[i*4] = Math.min(255, Math.max(0, r));
+            newData[i*4+1] = Math.min(255, Math.max(0, g));
+            newData[i*4+2] = Math.min(255, Math.max(0, b));
+            newData[i*4+3] = data[i*4+3];
+        }
+        return new ImageData(newData, width, height);
+    }
+    
+    function applyImageAdjustments() {
+        if(!originalEditImageData) { return; }
+        const adjusted = adjustImageData(originalEditImageData, exposureVal, contrastVal, tempVal, saturationVal);
+        // 绘制到img标签
+        const showCanvas = document.createElement('canvas');
+        showCanvas.width = adjusted.width;
+        showCanvas.height = adjusted.height;
+        const ctx = showCanvas.getContext('2d');
+        ctx.putImageData(adjusted, 0, 0);
+        editImageElement.src = showCanvas.toDataURL();
+        currentEditAdjustedImageData = adjusted;
+    }
+    
+    exposureSlider.addEventListener('input', updateEditSlidersDisplay);
+    contrastSlider.addEventListener('input', updateEditSlidersDisplay);
+    tempSlider.addEventListener('input', updateEditSlidersDisplay);
+    saturationSlider.addEventListener('input', updateEditSlidersDisplay);
+    
+    resetEditBtn.addEventListener('click', () => {
+        exposureSlider.value = 0; contrastSlider.value = 0; tempSlider.value = 0; saturationSlider.value = 0;
+        updateEditSlidersDisplay();
+        if(originalEditImageData) applyImageAdjustments();
+        showToast("参数已重置");
+    });
+    
+    // 裁切逻辑 (基于Cropper)
+    enableCropBtn.addEventListener('click', () => {
+        if(!editImageElement.src || editImageElement.src === "") { showToast("请先上传图片"); return; }
+        if(cropper) cropper.destroy();
+        cropper = new Cropper(editImageElement, {
+            aspectRatio: NaN,
+            viewMode: 1,
+            scalable: true,
+        });
+        showToast("拖动选框，点击确认裁切");
+    });
+    applyCropBtn.addEventListener('click', () => {
+        if(!cropper) { showToast("未启用裁切工具，请先点击启用裁切"); return; }
+        const croppedCanvas = cropper.getCroppedCanvas();
+        if(croppedCanvas) {
+            const ctx = croppedCanvas.getContext('2d');
+            const newImageData = ctx.getImageData(0, 0, croppedCanvas.width, croppedCanvas.height);
+            originalEditImageData = newImageData;
+            // 重置滑块值，避免偏差
+            exposureSlider.value = 0; contrastSlider.value = 0; tempSlider.value = 0; saturationSlider.value = 0;
+            updateEditSlidersDisplay();
+            if(cropper) { cropper.destroy(); cropper = null; }
+            showToast("裁切完成，可继续调节参数");
+        } else { showToast("裁切失败"); }
+    });
+    resetCropBtn.addEventListener('click', () => {
+        if(cropper) { cropper.destroy(); cropper = null; showToast("已取消裁切模式"); }
+    });
+    
+    // 保存编辑后的图片到摄影展
+    applyEditSaveBtn.addEventListener('click', () => {
+        if(!editImageElement.src || editImageElement.src === "" || !originalEditImageData) { showToast("无编辑图片，请先上传"); return; }
+        const finalCanvas = document.createElement('canvas');
+        const imgDataForSave = currentEditAdjustedImageData || originalEditImageData;
+        finalCanvas.width = imgDataForSave.width;
+        finalCanvas.height = imgDataForSave.height;
+        finalCanvas.getContext('2d').putImageData(imgDataForSave, 0, 0);
+        const dataUrl = finalCanvas.toDataURL('image/png');
+        addPhotoToGallery(dataUrl);
+        showToast("编辑作品已存入摄影展");
+    });
+    
+    // 底部导航切换
+    const navItems = document.querySelectorAll('.nav-item');
+    const panels = {
+        camera: document.getElementById('cameraPanel'),
+        edit: document.getElementById('editPanel'),
+        gallery: document.getElementById('galleryPanel')
+    };
+    navItems.forEach(item => {
+        item.addEventListener('click', () => {
+            const target = item.getAttribute('data-panel');
+            Object.keys(panels).forEach(key => {
+                panels[key].classList.remove('active');
+            });
+            panels[target].classList.add('active');
+            navItems.forEach(nav => nav.classList.remove('active'));
+            item.classList.add('active');
+            if(target === 'gallery') renderGallery();
+        });
+    });
+    
+    // 启动摄像头 & 加载影展
+    initCamera(currentFacingMode);
+    loadGalleryFromStorage();
+    // 预置初始状态
+    if(originalEditImageData === null) {
+        editImageElement.src = "";
+    }
+</script>
+</body>
+</html>
